@@ -25,7 +25,7 @@ Open the address it prints (usually http://localhost:8081). The browser always
 shows a landscape phone-shaped screen, so the layout matches the phone. Edits
 reload automatically.
 
-### On an iPhone
+### On an iPhone, from your computer
 
 1. Install **Expo Go** from the App Store.
 2. Put the phone on the same Wi-Fi as the computer.
@@ -34,13 +34,37 @@ reload automatically.
 The game opens in Expo Go, locked to landscape. A friend's phone works the same
 way while your computer is running `npm start`.
 
-To install the game on a phone without the computer running, you need an EAS
-build distributed through TestFlight, which needs an Apple Developer account.
-See https://docs.expo.dev/build/introduction/.
-
 Sound follows the iPhone's silent switch, like most games. If you hear nothing,
-check the switch. On web, music starts after your first click, because browsers
-block sound until then.
+check the switch. On web, music starts after your first tap or click, because
+browsers block sound until then.
+
+## Put it on your iPhone for good (free)
+
+The web version is a progressive web app: host it once, add it to the home
+screen, and it opens full screen and works offline, with no computer running
+and no Apple Developer account.
+
+### 1. Host it on Vercel (once)
+
+1. Commit and push the project to GitHub.
+2. Sign in at https://vercel.com with GitHub. The free Hobby plan is enough.
+3. **Add New → Project**, import this repository, and press **Deploy**. Leave
+   every setting alone: `vercel.json` has them.
+
+Vercel shows the game's address, such as `pocket-football.vercel.app`. From then
+on, every push to `main` updates it.
+
+### 2. Add it to the home screen
+
+1. Open the address in **Safari** on the iPhone, while online.
+2. Tap **Share → Add to Home Screen → Add**. If there is an **Open as Web App**
+   switch, leave it on.
+3. Open the game from its new icon and turn the phone sideways. If the screen
+   doesn't turn, switch off the rotation lock in Control Centre.
+
+After an update, the first launch downloads the new version in the background
+and the next launch runs it. To force that, swipe the game away in the app
+switcher and open it again.
 
 ## Tuning the game (admin)
 
@@ -69,6 +93,9 @@ in-game **Settings** screen and are remembered on the device.
 npm test              # physics and match-rule tests
 npm run typecheck     # TypeScript
 npm run lint          # ESLint
+npm run build:web     # the deployable web version, in dist/
+npx expo serve --port 4000   # try that version (not on 8081, the dev server's port)
+npm run build:icons   # regenerate the web app icons
 npm run build:flags   # regenerate assets/flags + src/data/countries.ts
 npm run build:audio   # regenerate the music loop and sound effects
 ```
@@ -81,8 +108,11 @@ src/engine/                physics and match rules (plain TypeScript, tested)
 src/game/MatchController   frame loop, touch aiming, moving pieces on screen
 src/screens/               Welcome, Settings, Team select, Match
 src/components/            phone frame, pitch, discs, scoreboard, buttons
-src/audio/audio.ts         music and sound effects
-scripts/                   flag and audio generators
+src/audio/                 music and sound effects (audio.web.ts on web)
+src/pwa/                   phone-browser detection, offline support
+public/                    web page, app manifest and home-screen icons
+scripts/                   flag, audio, icon and service worker generators
+vercel.json                hosting settings
 ```
 
 ## Credits

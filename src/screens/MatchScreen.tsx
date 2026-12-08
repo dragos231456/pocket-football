@@ -13,6 +13,7 @@ import { COUNTRY_BY_CODE, type Country } from '../data/countries';
 import { shotPower, type MatchEvent, type MatchRules } from '../engine/match';
 import type { TeamIndex } from '../engine/types';
 import { MatchController, type Aim } from '../game/MatchController';
+import { isPhoneBrowser, onTurnedUpright } from '../pwa/phoneBrowser';
 import { soundOn, toggleSoundPatch, useSettings } from '../state/settings';
 import { colors } from '../theme';
 
@@ -29,11 +30,11 @@ type Banner = { key: number; title: string; sub?: string; team?: TeamIndex; ms: 
 
 const useNativeDriver = Platform.OS !== 'web';
 /**
- * Show how hard you are about to shoot while aiming. Web and development
- * builds show it; release builds on phones keep the power hidden, so you
- * judge it by how far you pull.
+ * Show how hard you are about to shoot while aiming. Web on a computer and
+ * development builds show it; release builds on phones (the web version
+ * included) keep the power hidden, so you judge it by how far you pull.
  */
-const SHOW_SHOT_POWER = Platform.OS === 'web' || __DEV__;
+const SHOW_SHOT_POWER = (Platform.OS === 'web' && !isPhoneBrowser) || __DEV__;
 /** Height of the scoreboard bar, in frame units. */
 const TOP_BAR_HEIGHT = 46;
 let bannerKey = 0;
@@ -106,19 +107,24 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
     });
   }, [ctl, teams]);
 
-  // Frame loop, kickoff whistle, and pause when the app goes to the background.
+  // Frame loop, kickoff whistle, and pause when the app goes to the background
+  // or the phone is turned upright.
   useEffect(() => {
     ctl.start();
     audio.play('whistle', 0.7);
+    const interrupt = () => {
+      if (ctl.currentSnap().phase === 'finished') return;
+      ctl.setPaused(true);
+      setPaused(true);
+    };
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active' && ctl.currentSnap().phase !== 'finished') {
-        ctl.setPaused(true);
-        setPaused(true);
-      }
+      if (s !== 'active') interrupt();
     });
+    const stopWatchingTurns = onTurnedUpright(interrupt);
     return () => {
       ctl.stop();
       sub.remove();
+      stopWatchingTurns();
     };
   }, [ctl]);
 

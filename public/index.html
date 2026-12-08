@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover: draw behind the notch; the app keeps its content in the safe area. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Two-player, pass-and-play flick football." />
+    <meta name="theme-color" content="#06120c" />
+    <link rel="manifest" href="/manifest.json" />
+    <!-- iPhone home screen: full screen, no Safari bars. -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Pocket Football" />
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background-color: #06120c;
+      }
+      /* Dragging is for aiming: no page scrolling, rubber-banding, zooming or
+         long-press menus. Lists inside the app still scroll. */
+      body {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+      }
+      /* Dragging a volume slider must not scroll the settings list. */
+      [role='slider'] {
+        touch-action: none;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>You need to enable JavaScript to play Pocket Football.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
