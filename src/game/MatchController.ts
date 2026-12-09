@@ -1,4 +1,4 @@
-import { Animated, PanResponder, type PanResponderInstance } from 'react-native';
+import { Animated, PanResponder, type GestureResponderEvent, type PanResponderInstance } from 'react-native';
 
 import { viewBounds, type ViewBounds } from '../components/Pitch';
 import type { Field } from '../engine/field';
@@ -7,7 +7,7 @@ import {
   createMatch,
   shoot,
   shootingAllowed,
-  shotPower,
+  swipePower,
   tick,
   type MatchEvent,
   type MatchRules,
@@ -15,9 +15,22 @@ import {
 } from '../engine/match';
 import { isAtRest } from '../engine/physics';
 import type { BodyKind, TeamIndex } from '../engine/types';
+import { swipeSpeed, trimSamples, type SwipeSample } from './swipe';
 
-/** A disc being aimed: its centre and radius (world units) and the pull so far. */
-export type Aim = { bodyId: number; cx: number; cy: number; radius: number; pullX: number; pullY: number };
+/**
+ * A disc being aimed: its centre and radius, and the vector from its centre to
+ * the finger (world units). `power` is how hard it would go if the finger
+ * lifted now (0..1), or null if the swipe is too slow or too short to shoot.
+ */
+export type Aim = {
+  bodyId: number;
+  cx: number;
+  cy: number;
+  radius: number;
+  aimX: number;
+  aimY: number;
+  power: number | null;
+};
 
 /** What the screen shows, copied out of the engine whenever it changes. */
 export type Snap = {
@@ -63,7 +76,12 @@ export class MatchController {
   private scale = 0;
   private paused = false;
   private aim: Aim | null = null;
-  private grab = { pageX: 0, pageY: 0 };
+  /** Where the finger pressed, in page pixels and in world units. */
+  private grab = { pageX: 0, pageY: 0, wx: 0, wy: 0 };
+  /** Recent finger positions (world units) while aiming, oldest first, for the swipe speed. */
+  private samples: SwipeSample[] = [];
+  /** performance.now() when the last sample came in, to tell the time on the touch clock between events. */
+  private lastSampleAt = 0;
   private raf = 0;
   private last = 0;
   private listeners: Listeners = { onEvents: () => {}, onSnap: () => {}, onAim: () => {}, onShot: () => {} };
@@ -79,9 +97,9 @@ export class MatchController {
     this.positions = this.match.world.bodies.map(() => new Animated.ValueXY());
     this.snap = makeSnap(this.match);
     this.pan = PanResponder.create({
-      onStartShouldSetPanResponder: (e) => this.press(e.nativeEvent),
-      onPanResponderMove: (_e, g) => this.drag(g.moveX, g.moveY),
-      onPanResponderRelease: () => this.release(),
+      onStartShouldSetPanResponder: (e) => this.press(e),
+      onPanResponderMove: (e) => this.drag(e),
+      onPanResponderRelease: (e) => this.release(e),
       onPanResponderTerminate: () => this.setAim(null),
       onPanResponderTerminationRequest: () => false,
     });
@@ -159,12 +177,13 @@ export class MatchController {
     });
   }
 
-  // ── touch: press one of your discs, pull back, let go ────────────────────
+  // ── touch: press one of your discs, swipe towards where it should go ──────
 
   /**
    * The disc being aimed may still be rolling (or get knocked) while the
-   * finger is down: keep the arrow on it, and drop the aim if shooting stops
-   * being allowed (a goal, or the final whistle).
+   * finger is down: keep the line on it, and drop the aim if shooting stops
+   * being allowed (a goal, or the final whistle). The power is re-measured
+   * every frame too, so it falls away when the finger stops moving.
    */
   private followAim() {
     const a = this.aim;
@@ -174,10 +193,12 @@ export class MatchController {
       this.setAim(null);
       return;
     }
-    if (body.x !== a.cx || body.y !== a.cy) this.setAim({ ...a, cx: body.x, cy: body.y });
+    const next = this.makeAim(a, body.x, body.y, this.touchClockNow());
+    if (next.cx !== a.cx || next.cy !== a.cy || !samePower(next.power, a.power)) this.setAim(next);
   }
 
-  private press(ev: { locationX: number; locationY: number; pageX: number; pageY: number }): boolean {
+  private press(e: GestureResponderEvent): boolean {
+    const ev = e.nativeEvent;
     const m = this.match;
     const s = this.scale;
     if (this.paused || !shootingAllowed(m) || !s) return false;
@@ -190,30 +211,66 @@ export class MatchController {
       if (d <= b.radius * GRAB_RADIUS && (!best || d < best.d)) best = { body: b, d };
     }
     if (!best) return false;
-    this.grab = { pageX: ev.pageX, pageY: ev.pageY };
+    this.grab = { pageX: ev.pageX, pageY: ev.pageY, wx, wy };
+    this.samples = [];
+    const t = this.addSample(e);
     const b = best.body;
-    this.setAim({ bodyId: b.id, cx: b.x, cy: b.y, radius: b.radius, pullX: 0, pullY: 0 });
+    this.setAim(this.makeAim({ bodyId: b.id, cx: b.x, cy: b.y, radius: b.radius, aimX: 0, aimY: 0, power: null }, b.x, b.y, t));
     return true;
   }
 
-  private drag(pageX: number, pageY: number) {
-    if (!this.aim || !this.scale) return;
-    // The pull is how far the finger has moved since it pressed, in world units.
-    this.setAim({
-      ...this.aim,
-      pullX: (pageX - this.grab.pageX) / this.scale,
-      pullY: (pageY - this.grab.pageY) / this.scale,
-    });
+  private drag(e: GestureResponderEvent) {
+    const a = this.aim;
+    if (!a || !this.scale) return;
+    const t = this.addSample(e);
+    this.setAim(this.makeAim(a, a.cx, a.cy, t));
   }
 
-  private release() {
+  private release(e: GestureResponderEvent) {
     const a = this.aim;
-    this.setAim(null);
-    if (!a || this.paused) return;
-    const power = shotPower(a.pullX, a.pullY, this.match.config);
-    if (power !== null && shoot(this.match, a.bodyId, a.pullX, a.pullY)) {
-      this.listeners.onShot(power);
+    if (!a || this.paused || !this.scale) {
+      this.setAim(null);
+      return;
     }
+    // Where the finger lifted sets the direction; how fast it was going, the power.
+    const final = this.makeAim(a, a.cx, a.cy, this.addSample(e));
+    this.setAim(null);
+    this.samples = [];
+    if (final.power !== null && shoot(this.match, final.bodyId, final.aimX, final.aimY, final.power)) {
+      this.listeners.onShot(final.power);
+    }
+  }
+
+  /** The aim for the disc at (cx, cy), from the finger's latest position and its speed at `now`. */
+  private makeAim(a: Aim, cx: number, cy: number, now: number): Aim {
+    const { SHOT } = this.match.config;
+    const finger = this.samples.at(-1) ?? { x: cx, y: cy };
+    const aimX = finger.x - cx;
+    const aimY = finger.y - cy;
+    const speed = swipeSpeed(this.samples, now, SHOT.swipeWindow * 1000);
+    const power = Math.hypot(aimX, aimY) >= SHOT.minAim ? swipePower(speed, this.match.config) : null;
+    return { ...a, cx, cy, aimX, aimY, power };
+  }
+
+  /** Records where the finger is now (world units). Returns the event's time (ms, touch clock). */
+  private addSample(e: GestureResponderEvent): number {
+    const ev = e.nativeEvent;
+    const t = typeof ev.timestamp === 'number' && ev.timestamp > 0 ? ev.timestamp : performance.now();
+    const x = this.grab.wx + (ev.pageX - this.grab.pageX) / this.scale;
+    const y = this.grab.wy + (ev.pageY - this.grab.pageY) / this.scale;
+    const last = this.samples.at(-1);
+    // Touch events can share a timestamp: keep the newest position for it.
+    if (last && t <= last.t) this.samples[this.samples.length - 1] = { x, y, t: last.t };
+    else this.samples.push({ x, y, t });
+    this.lastSampleAt = performance.now();
+    trimSamples(this.samples, t, this.match.config.SHOT.swipeWindow * 1000);
+    return Math.max(t, last?.t ?? t);
+  }
+
+  /** The time now on the touch events' clock, counted on from the last sample. */
+  private touchClockNow(): number {
+    const last = this.samples.at(-1);
+    return last ? last.t + (performance.now() - this.lastSampleAt) : performance.now();
   }
 
   private setAim(aim: Aim | null) {
@@ -221,6 +278,12 @@ export class MatchController {
     this.aim = aim;
     this.listeners.onAim(aim);
   }
+}
+
+/** Powers close enough that redrawing the aim would show no difference. */
+function samePower(a: number | null, b: number | null): boolean {
+  if (a === null || b === null) return a === b;
+  return Math.abs(a - b) < 0.01;
 }
 
 function makeSnap(m: MatchState): Snap {

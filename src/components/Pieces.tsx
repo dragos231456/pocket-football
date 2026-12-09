@@ -66,32 +66,34 @@ type ArrowProps = {
   /** Disc centre in pixels. */
   cx: number;
   cy: number;
-  /** Pull vector (finger minus disc centre) in pixels. */
-  pullX: number;
-  pullY: number;
-  /** How hard the shot is, 0 (gentlest) to 1 (hardest), or null if the pull is too short to shoot. */
+  /** Aim vector (finger minus disc centre) in pixels. */
+  aimX: number;
+  aimY: number;
+  /**
+   * How hard the shot would be if the finger lifted now, 0 (gentlest) to 1
+   * (hardest), or null if the swipe is too slow or too short to shoot.
+   */
   power: number | null;
   /**
-   * Show how hard the shot is (arrow length and colour, power bar). When
-   * false the arrow only shows the direction, always the same size and colour.
+   * Show how hard the shot is (arrow colour, power bar). When false the arrow
+   * only shows the direction, always the same colour.
    */
   showPower: boolean;
   discRadius: number;
-  /** Pixels for a full-power arrow. */
-  maxLength: number;
 };
 
 /**
- * Pull-back line to the finger, an arrow showing where the disc will go, and
- * a bar above the disc that fills up with the power (when showPower is on).
+ * An arrow from the disc to the finger, showing where the disc will go, and a
+ * bar above the disc that fills up with the swipe speed (when showPower is
+ * on). The arrow fades while the swipe is too slow to shoot.
  */
-export function AimArrow({ cx, cy, pullX, pullY, power: shotPower, discRadius, maxLength, showPower }: ArrowProps) {
-  const pull = Math.hypot(pullX, pullY);
-  if (pull < 1) return null;
+export function AimArrow({ cx, cy, aimX, aimY, power: shotPower, discRadius, showPower }: ArrowProps) {
+  const dist = Math.hypot(aimX, aimY);
+  if (dist < 1) return null;
   const valid = shotPower !== null;
   const power = shotPower ?? 0;
-  const ux = -pullX / pull;
-  const uy = -pullY / pull;
+  const ux = aimX / dist;
+  const uy = aimY / dist;
   const angle = Math.atan2(uy, ux);
 
   // Power bar: above the disc's glow, or below it when it is up against the top.
@@ -105,19 +107,14 @@ export function AimArrow({ cx, cy, pullX, pullY, power: shotPower, discRadius, m
   const fillH = barH - 2 * barBorder;
   const fillW = fillH + (barW - 2 * barBorder - fillH) * power;
 
-  // Arrow from the disc edge, in the shot direction.
-  const head = Math.max(14, discRadius * 0.95);
-  const shown = showPower ? power : 0.5;
-  const arrowLen = valid ? discRadius * 0.4 + head + shown * maxLength : 0;
-  const startX = cx + ux * (discRadius + 4);
-  const startY = cy + uy * (discRadius + 4);
-  const color = showPower ? powerColor(power) : 'rgba(255,255,255,0.9)';
-  const thick = Math.max(4, discRadius * 0.3);
-
-  // Pull line from the disc centre to the finger.
-  const pullLen = pull;
-  const pmx = cx + pullX / 2;
-  const pmy = cy + pullY / 2;
+  // Arrow from the disc edge to the finger, in the shot direction.
+  const head = Math.max(14, discRadius * 0.8);
+  const gapFromDisc = discRadius + 4;
+  const arrowLen = dist - gapFromDisc;
+  const midX = cx + ux * (gapFromDisc + arrowLen / 2);
+  const midY = cy + uy * (gapFromDisc + arrowLen / 2);
+  const color = !valid ? 'rgba(255,255,255,0.4)' : showPower ? powerColor(power) : 'rgba(255,255,255,0.9)';
+  const thick = Math.max(4, discRadius * 0.24);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -125,21 +122,8 @@ export function AimArrow({ cx, cy, pullX, pullY, power: shotPower, discRadius, m
         style={[
           styles.abs,
           {
-            left: pmx - pullLen / 2,
-            top: pmy - 1,
-            width: pullLen,
-            height: 2,
-            backgroundColor: 'rgba(255,255,255,0.55)',
-            transform: [{ rotate: `${Math.atan2(pullY, pullX)}rad` }],
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.abs,
-          {
-            left: cx + pullX - 7,
-            top: cy + pullY - 7,
+            left: cx + aimX - 7,
+            top: cy + aimY - 7,
             width: 14,
             height: 14,
             borderRadius: 7,
@@ -148,14 +132,14 @@ export function AimArrow({ cx, cy, pullX, pullY, power: shotPower, discRadius, m
           },
         ]}
       />
-      {valid && (
+      {arrowLen > head && (
         <View
           style={[
             styles.abs,
             styles.arrow,
             {
-              left: startX + (ux * arrowLen) / 2 - arrowLen / 2,
-              top: startY + (uy * arrowLen) / 2 - head / 2,
+              left: midX - arrowLen / 2,
+              top: midY - head / 2,
               width: arrowLen,
               height: head,
               transform: [{ rotate: `${angle}rad` }],
@@ -192,7 +176,7 @@ export function AimArrow({ cx, cy, pullX, pullY, power: shotPower, discRadius, m
   );
 }
 
-/** Green → yellow → red as the pull gets stronger. */
+/** Green → yellow → red as the swipe gets faster. */
 function powerColor(p: number): string {
   const hue = 120 - 120 * Math.max(0, Math.min(1, p));
   return `hsl(${hue}, 90%, 55%)`;

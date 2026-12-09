@@ -2,8 +2,9 @@
 
 A two-player, pass-and-play flick football game for iPhone and the web, built
 with React Native (Expo). Each team has three flag discs and there is one small
-ball. On your turn, press one of your discs, pull back like a pool cue and let
-go. Knock the ball into the other team's net.
+ball. On your turn, press one of your discs and swipe towards where it should
+go: it heads for the point where you lift your finger, as hard as you swiped.
+Knock the ball into the other team's net.
 
 There is no server. Everything runs on the device.
 
@@ -77,7 +78,8 @@ Every gameplay number is in **`src/config/gameConfig.ts`**:
 | `PLAYER.mass`, `BALL.mass` | Decide how hits share energy. The ball is lighter, so a disc that hits it keeps rolling forward slowly while the ball flies off. |
 | `PLAYER/BALL.damping`, `rollingFriction` | How quickly things slow down and stop. |
 | `SHOT.minRoll`, `SHOT.maxRoll`, `SHOT.curve` | How far the gentlest and hardest shots roll (in pitch lengths), and the shape of the smooth power curve between them. |
-| `SHOT.minPull`, `SHOT.maxPull` | The shortest pull that counts as a shot, and how far to pull back for full power. |
+| `SHOT.minSwipeSpeed`, `SHOT.maxSwipeSpeed`, `SHOT.swipeWindow` | The slowest swipe that counts as a shot, how fast to swipe for full power, and over how much of the end of the swipe its speed is measured. |
+| `SHOT.minAim` | Lifting the finger closer than this to the disc's centre cancels the shot. |
 | `FIELD.*` | Pitch size, goal width, net depth, and how far the posts stick out. |
 
 Walls and posts are immovable, so a disc comes straight back off them. Discs,

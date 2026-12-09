@@ -6,7 +6,7 @@ import {
   goalScoredBy,
   kickoffPositions,
   shoot,
-  shotPower,
+  swipePower,
   shotRoll,
   shotSpeed,
   shotVelocity,
@@ -94,26 +94,31 @@ describe('kickoff', () => {
 });
 
 describe('shooting', () => {
-  it('launches opposite the pull, capped at full power', () => {
+  it('launches towards the aim point, however far away it is, capped at full power', () => {
     const m = createMatch({ mode: 'goals', goalTarget: 3 });
-    const v = shotVelocity(m, -1000, 0)!;
-    expect(v.power).toBe(1);
-    expect(v.vx).toBeCloseTo(shotSpeed(m, 1));
-    expect(v.vy).toBeCloseTo(0);
-    expect(shotVelocity(m, 3, 3)).toBeNull();
+    const v = shotVelocity(m, 30, 40, 1)!;
+    expect(v.vx).toBeCloseTo(shotSpeed(m, 1) * 0.6);
+    expect(v.vy).toBeCloseTo(shotSpeed(m, 1) * 0.8);
+    const far = shotVelocity(m, 300, 400, 1)!;
+    expect(far.vx).toBeCloseTo(v.vx);
+    expect(far.vy).toBeCloseTo(v.vy);
+    expect(shotVelocity(m, -1000, 0, 5)!.vx).toBeCloseTo(-shotSpeed(m, 1));
+    // Lifted on the disc's centre: no direction to go in.
+    expect(shotVelocity(m, 3, 3, 1)).toBeNull();
   });
 
-  it('turns the pull into power smoothly, from 0 at minPull to 1 at maxPull, with no steps', () => {
-    const { minPull, maxPull } = gameConfig.SHOT;
-    expect(shotPower(minPull - 1, 0)).toBeNull();
-    expect(shotPower(minPull, 0)).toBe(0);
-    expect(shotPower(0, (minPull + maxPull) / 2)).toBeCloseTo(0.5);
-    expect(shotPower(maxPull, 0)).toBe(1);
-    expect(shotPower(maxPull * 3, 0)).toBe(1);
-    // Every bit more pull is a bit more power.
+  it('turns the swipe speed into power smoothly, from 0 at minSwipeSpeed to 1 at maxSwipeSpeed, with no steps', () => {
+    const { minSwipeSpeed, maxSwipeSpeed } = gameConfig.SHOT;
+    expect(swipePower(minSwipeSpeed - 1)).toBeNull();
+    expect(swipePower(0)).toBeNull();
+    expect(swipePower(minSwipeSpeed)).toBe(0);
+    expect(swipePower((minSwipeSpeed + maxSwipeSpeed) / 2)).toBeCloseTo(0.5);
+    expect(swipePower(maxSwipeSpeed)).toBe(1);
+    expect(swipePower(maxSwipeSpeed * 3)).toBe(1);
+    // Every bit faster is a bit more power.
     let last = -1;
-    for (let pull = minPull; pull <= maxPull; pull += 0.5) {
-      const p = shotPower(pull, 0)!;
+    for (let speed = minSwipeSpeed; speed <= maxSwipeSpeed; speed += 5) {
+      const p = swipePower(speed)!;
       expect(p).toBeGreaterThan(last);
       last = p;
     }
@@ -144,35 +149,35 @@ describe('shooting', () => {
 
   it('only lets the team on turn shoot, and never the ball', () => {
     const m = createMatch({ mode: 'goals', goalTarget: 3 });
-    expect(shoot(m, 3, -100, 0)).toBe(false); // team 1 disc on team 0's turn
-    expect(shoot(m, BALL_ID, -100, 0)).toBe(false);
-    expect(shoot(m, 0, -100, 0)).toBe(true);
-    expect(shoot(m, 1, -100, 0)).toBe(false); // team 0 has had its go
+    expect(shoot(m, 3, 100, 0, 0.5)).toBe(false); // team 1 disc on team 0's turn
+    expect(shoot(m, BALL_ID, 100, 0, 0.5)).toBe(false);
+    expect(shoot(m, 0, 100, 0, 0.5)).toBe(true);
+    expect(shoot(m, 1, 100, 0, 0.5)).toBe(false); // team 0 has had its go
   });
 
   it('passes the turn the moment the shot is taken, while things are still moving', () => {
     const m = createMatch({ mode: 'goals', goalTarget: 3 });
-    shoot(m, 0, 0, 60); // defender shot gently upwards
+    shoot(m, 0, 0, -60, 0.2); // defender shot gently upwards
     expect(m.turn).toBe(1);
     const events = tick(m, FRAME);
     expect(events).toContainEqual({ type: 'turn', team: 1 });
     expect(isAtRest(m.world)).toBe(false);
 
     // Team 1 answers straight away, and then it is team 0's turn again.
-    expect(shoot(m, 4, 0, -60)).toBe(true);
+    expect(shoot(m, 4, 0, 60, 0.2)).toBe(true);
     expect(m.turn).toBe(0);
     expect(isAtRest(m.world)).toBe(false);
   });
 
   it('lets a disc that is still rolling be shot again', () => {
     const m = createMatch({ mode: 'goals', goalTarget: 3 });
-    shoot(m, 0, 0, 60);
-    shoot(m, 3, 0, 60);
+    shoot(m, 0, 0, -60, 0.2);
+    shoot(m, 3, 0, -60, 0.2);
     tick(m, FRAME);
     const disc = m.world.bodies[0];
     expect(disc.vy).not.toBe(0);
     expect(canShoot(m, disc)).toBe(true);
-    expect(shoot(m, 0, 0, -100)).toBe(true);
+    expect(shoot(m, 0, 0, 100, 0.4)).toBe(true);
     expect(disc.vy).toBeGreaterThan(0); // the new shot replaces the old motion
   });
 
@@ -200,8 +205,7 @@ describe('shooting', () => {
     const d = blocked.world.bodies[0];
     const aimX = blocked.ball.x - 100 - d.x;
     const aimY = blocked.ball.y - d.y;
-    const k = gameConfig.SHOT.maxPull / Math.hypot(aimX, aimY);
-    expect(shoot(blocked, 0, -aimX * k, -aimY * k)).toBe(true);
+    expect(shoot(blocked, 0, aimX, aimY, 1)).toBe(true);
     expect(goals(runUntil(blocked, (s) => isAtRest(s.world), 10))).toBe(0);
     expect(blocked.score).toEqual([0, 0]);
   });
@@ -246,7 +250,7 @@ describe('goals', () => {
       const disc = m.world.bodies[0];
       disc.x = m.field.goalLineX[0] + 200;
       disc.y = m.field.height / 2;
-      expect(shoot(m, 0, config.SHOT.maxPull, 0)).toBe(true);
+      expect(shoot(m, 0, -200, 0, 1)).toBe(true);
       let furthest = -Infinity;
       runUntil(
         m,
@@ -319,7 +323,7 @@ describe('end of match', () => {
     expect(late.clock).toBe(0);
     expect(late.phase).toBe('play');
     expect(canShoot(late, late.world.bodies[late.turn * 3])).toBe(false);
-    expect(shoot(late, late.turn * 3, -100, 0)).toBe(false);
+    expect(shoot(late, late.turn * 3, 100, 0, 0.5)).toBe(false);
 
     const events = runUntil(late, (s) => s.phase === 'finished', 10);
     expect(events).toContainEqual({ type: 'goal', team: 0 });

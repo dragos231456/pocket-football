@@ -161,16 +161,16 @@ export function isTimeUp(state: MatchState): boolean {
 }
 
 /**
- * Launches `bodyId`. `pullX/pullY` is the drag vector from the disc centre to
- * the finger, in world units. The disc goes the opposite way, as hard as the
- * pull says, whatever it was doing before. The turn passes to
- * the other team straight away. Returns false if the shot is not allowed or
- * too short.
+ * Launches `bodyId` towards a point. `aimX/aimY` is the vector from the disc
+ * centre to where the finger was lifted, in world units; `power` (0..1) is how
+ * hard, from `swipePower`. The new motion replaces whatever the disc was doing
+ * before. The turn passes to the other team straight away. Returns false if
+ * the shot is not allowed or the aim is too close to the disc's centre.
  */
-export function shoot(state: MatchState, bodyId: number, pullX: number, pullY: number): boolean {
+export function shoot(state: MatchState, bodyId: number, aimX: number, aimY: number, power: number): boolean {
   const body = state.world.bodies.find((b) => b.id === bodyId);
   if (!body || !canShoot(state, body)) return false;
-  const shot = shotVelocity(state, pullX, pullY);
+  const shot = shotVelocity(state, aimX, aimY, power);
   if (!shot) return false;
   body.vx = shot.vx;
   body.vy = shot.vy;
@@ -180,15 +180,15 @@ export function shoot(state: MatchState, bodyId: number, pullX: number, pullY: n
 }
 
 /**
- * How hard a pull vector shoots: 0 for the gentlest shot (a pull of minPull)
- * up to 1 for the hardest (maxPull or more), rising smoothly with the pull.
- * null if the pull is too short to count.
+ * How hard a swipe shoots, from the finger's speed as it lifted (world units
+ * per second): 0 for the gentlest shot (minSwipeSpeed) up to 1 for the
+ * hardest (maxSwipeSpeed or faster), rising smoothly with the speed. null if
+ * the swipe is too slow to count.
  */
-export function shotPower(pullX: number, pullY: number, config: GameConfig = gameConfig): number | null {
-  const { minPull, maxPull } = config.SHOT;
-  const pull = Math.hypot(pullX, pullY);
-  if (pull < minPull) return null;
-  return Math.min(1, (pull - minPull) / (maxPull - minPull));
+export function swipePower(speed: number, config: GameConfig = gameConfig): number | null {
+  const { minSwipeSpeed, maxSwipeSpeed } = config.SHOT;
+  if (!(speed >= minSwipeSpeed)) return null;
+  return Math.min(1, (speed - minSwipeSpeed) / (maxSwipeSpeed - minSwipeSpeed));
 }
 
 /**
@@ -207,17 +207,20 @@ export function shotSpeed(state: MatchState, power: number): number {
   return speedToRoll(shotRoll(power, state.field.width, state.config), PLAYER.damping, PLAYER.rollingFriction);
 }
 
-/** Velocity and power for a pull vector, or null if the pull is too short to count. */
+/**
+ * Launch velocity towards the aim vector at `power` (0..1, clamped), or null
+ * if the aim is too close to the disc's centre to give a direction.
+ */
 export function shotVelocity(
   state: MatchState,
-  pullX: number,
-  pullY: number,
-): { vx: number; vy: number; power: number } | null {
-  const power = shotPower(pullX, pullY, state.config);
-  if (power === null) return null;
-  const pull = Math.hypot(pullX, pullY);
-  const speed = shotSpeed(state, power);
-  return { vx: (-pullX / pull) * speed, vy: (-pullY / pull) * speed, power };
+  aimX: number,
+  aimY: number,
+  power: number,
+): { vx: number; vy: number } | null {
+  const dist = Math.hypot(aimX, aimY);
+  if (!(dist >= state.config.SHOT.minAim)) return null;
+  const speed = shotSpeed(state, Math.max(0, Math.min(1, power)));
+  return { vx: (aimX / dist) * speed, vy: (aimY / dist) * speed };
 }
 
 /** Advances the match by `dt` real seconds. Returns what happened. */

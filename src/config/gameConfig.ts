@@ -53,26 +53,47 @@ export const gameConfig = {
     rollingFriction: 90,
   },
 
-  /** Pulling back from a disc. */
+  /**
+   * Swiping from a disc. The disc goes from where it is towards the point
+   * where the finger is lifted; how fast the finger was moving when it
+   * lifted sets how hard.
+   */
   SHOT: {
     /**
      * How far a disc rolls on open grass, in lengths of the pitch (wall to
-     * wall): minRoll for the gentlest shot (a pull of just minPull), maxRoll
-     * for the hardest (a pull of maxPull or more). In between, the power
-     * follows the pull smoothly: there are no fixed steps.
+     * wall): minRoll for the gentlest shot (a swipe of just minSwipeSpeed),
+     * maxRoll for the hardest (maxSwipeSpeed or faster). In between, the
+     * power follows the swipe speed smoothly: there are no fixed steps.
      */
     minRoll: 0.1,
     maxRoll: 2.5,
     /**
      * Shape of the power curve from minRoll to maxRoll. 1 = the roll grows
-     * evenly with the pull. Higher = finer control over gentle shots, with
-     * the power building up faster towards the end of the pull.
+     * evenly with the swipe speed. Higher = finer control over gentle shots,
+     * with the power building up faster towards the fastest swipes.
      */
     curve: 1.5,
-    /** How far you pull back (in world units) to reach the hardest shot. */
-    maxPull: 220,
-    /** Pulls shorter than this are cancelled (lets you change your mind). */
-    minPull: 14,
+    /**
+     * Finger speed (world units per second) for the hardest shot. For scale,
+     * the pitch is FIELD.height units tall, so 10000 is about 19 pitch
+     * heights a second: a very fast flick.
+     */
+    maxSwipeSpeed: 10000,
+    /**
+     * Slower than this when the finger lifts and the shot is cancelled: stop
+     * moving before you lift to change your mind.
+     */
+    minSwipeSpeed: 100,
+    /**
+     * The swipe speed is measured over this last stretch of the swipe
+     * (seconds) before the finger lifts.
+     */
+    swipeWindow: 0.08,
+    /**
+     * Lifting the finger closer than this to the disc's centre (world units)
+     * cancels the shot: there is no clear direction to send it.
+     */
+    minAim: 14,
   },
 
   FIELD: {

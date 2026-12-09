@@ -10,7 +10,7 @@ import { Scoreboard } from '../components/Scoreboard';
 import { Button, IconButton, SoundToggle } from '../components/ui';
 import { VolumeSlider } from '../components/VolumeSlider';
 import { COUNTRY_BY_CODE, type Country } from '../data/countries';
-import { shotPower, type MatchEvent, type MatchRules } from '../engine/match';
+import type { MatchEvent, MatchRules } from '../engine/match';
 import type { TeamIndex } from '../engine/types';
 import { MatchController, type Aim } from '../game/MatchController';
 import { isPhoneBrowser, onTurnedUpright } from '../pwa/phoneBrowser';
@@ -32,7 +32,7 @@ const useNativeDriver = Platform.OS !== 'web';
 /**
  * Show how hard you are about to shoot while aiming. Web on a computer and
  * development builds show it; release builds on phones (the web version
- * included) keep the power hidden, so you judge it by how far you pull.
+ * included) keep the power hidden, so you judge it by how fast you swipe.
  */
 const SHOW_SHOT_POWER = (Platform.OS === 'web' && !isPhoneBrowser) || __DEV__;
 /** Height of the scoreboard bar, in frame units. */
@@ -149,8 +149,6 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
   };
 
   // ── render ────────────────────────────────────────────────────────────────
-  const aimPower = aim ? shotPower(aim.pullX, aim.pullY) : null;
-
   return (
     <View style={styles.root}>
       <View style={[styles.top, { height: TOP_BAR_HEIGHT * unit, paddingHorizontal: 10 * unit, gap: 8 * unit }]}>
@@ -188,12 +186,11 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
               <AimArrow
                 cx={(aim.cx - bounds.minX) * scale}
                 cy={(aim.cy - bounds.minY) * scale}
-                pullX={aim.pullX * scale}
-                pullY={aim.pullY * scale}
-                power={aimPower}
+                aimX={aim.aimX * scale}
+                aimY={aim.aimY * scale}
+                power={aim.power}
                 showPower={SHOW_SHOT_POWER}
                 discRadius={aim.radius * scale}
-                maxLength={150 * scale}
               />
             )}
             {/* Touch layer on top of everything so touch coordinates are pitch-relative. */}
@@ -202,7 +199,7 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
             {!hasShot && ui.canShoot && !aim && (
               <View pointerEvents="none" style={[styles.hint, { bottom: 10 * unit }]}>
                 <Text style={[styles.hintText, { fontSize: 12 * unit, paddingHorizontal: 12 * unit, paddingVertical: 5 * unit }]}>
-                  Press one of your ringed discs, pull back and let go
+                  Press one of your ringed discs and swipe where it should go
                 </Text>
               </View>
             )}
