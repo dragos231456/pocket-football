@@ -109,18 +109,54 @@ describe('shooting', () => {
 
   it('turns the swipe speed into power smoothly, from 0 at minSwipeSpeed to 1 at maxSwipeSpeed, with no steps', () => {
     const { minSwipeSpeed, maxSwipeSpeed } = gameConfig.SHOT;
-    expect(swipePower(minSwipeSpeed - 1)).toBeNull();
-    expect(swipePower(0)).toBeNull();
-    expect(swipePower(minSwipeSpeed)).toBe(0);
-    expect(swipePower((minSwipeSpeed + maxSwipeSpeed) / 2)).toBeCloseTo(0.5);
-    expect(swipePower(maxSwipeSpeed)).toBe(1);
-    expect(swipePower(maxSwipeSpeed * 3)).toBe(1);
+    const W = gameConfig.FIELD.width;
+    expect(swipePower(minSwipeSpeed - 1, 0, W)).toBeNull();
+    expect(swipePower(0, W, W)).toBeNull(); // too slow, however long
+    expect(swipePower(minSwipeSpeed, 0, W)).toBe(0);
+    expect(swipePower((minSwipeSpeed + maxSwipeSpeed) / 2, 0, W)).toBeCloseTo(0.5);
+    expect(swipePower(maxSwipeSpeed, 0, W)).toBe(1);
+    expect(swipePower(maxSwipeSpeed * 3, 0, W)).toBe(1);
     // Every bit faster is a bit more power.
     let last = -1;
     for (let speed = minSwipeSpeed; speed <= maxSwipeSpeed; speed += 5) {
-      const p = swipePower(speed)!;
+      const p = swipePower(speed, 0, W)!;
       expect(p).toBeGreaterThan(last);
       last = p;
+    }
+  });
+
+  it('adds power for a longer swipe, measured in pitch lengths', () => {
+    const { minSwipeSpeed, fullPowerSwipeLength } = gameConfig.SHOT;
+    for (const W of [gameConfig.FIELD.minWidth, gameConfig.FIELD.maxWidth]) {
+      expect(swipePower(minSwipeSpeed, fullPowerSwipeLength * W, W)).toBeCloseTo(1);
+      expect(swipePower(minSwipeSpeed, (fullPowerSwipeLength * W) / 2, W)).toBeCloseTo(0.5);
+      expect(swipePower(minSwipeSpeed, W * 5, W)).toBe(1);
+      // Every bit longer is a bit more power, at the same speed.
+      let last = -1;
+      for (let len = 0; len <= fullPowerSwipeLength * W; len += 5) {
+        const p = swipePower(minSwipeSpeed, len, W)!;
+        expect(p).toBeGreaterThan(last);
+        last = p;
+      }
+    }
+  });
+
+  it('an ordinary swipe across half the pitch sends the ball over a pitch length', () => {
+    for (const W of [gameConfig.FIELD.minWidth, gameConfig.FIELD.width, gameConfig.FIELD.maxWidth]) {
+      const m = createMatch({ mode: 'goals', goalTarget: 3 }, W);
+      // Half the pitch in about a quarter of a second, slowing a little towards the end.
+      const power = swipePower(1500, W / 2, W)!;
+      expect(power).toBeGreaterThan(0.5);
+      expect(power).toBeLessThan(0.8); // still room for a harder shot
+      // The disc runs straight into the ball, with nothing else in the way.
+      const disc = { ...m.world.bodies[0], x: 0, y: 0, vx: shotSpeed(m, power), vy: 0 };
+      const ball = { ...m.ball, x: disc.radius + m.ball.radius + 1, y: 0, vx: 0, vy: 0 };
+      const open = { bodies: [disc, ball], segments: [], settings: m.world.settings };
+      const start = ball.x;
+      for (let t = 0; t < 20 && !isAtRest(open); t += gameConfig.SIMULATION.substep) {
+        stepWorld(open, gameConfig.SIMULATION.substep);
+      }
+      expect(ball.x - start).toBeGreaterThan(W);
     }
   });
 

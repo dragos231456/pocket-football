@@ -180,15 +180,24 @@ export function shoot(state: MatchState, bodyId: number, aimX: number, aimY: num
 }
 
 /**
- * How hard a swipe shoots, from the finger's speed as it lifted (world units
- * per second): 0 for the gentlest shot (minSwipeSpeed) up to 1 for the
- * hardest (maxSwipeSpeed or faster), rising smoothly with the speed. null if
- * the swipe is too slow to count.
+ * How hard a swipe shoots, 0 (gentlest) to 1 (hardest). Two parts add up:
+ * the finger's speed as it lifted (world units per second), from 0 at
+ * minSwipeSpeed to 1 at maxSwipeSpeed, and the swipe's length (world units,
+ * disc centre to finger) on a pitch `fieldWidth` wide, from 0 to 1 at
+ * fullPowerSwipeLength pitch lengths. Both rise smoothly. null if the swipe
+ * is too slow to count, however long it is.
  */
-export function swipePower(speed: number, config: GameConfig = gameConfig): number | null {
-  const { minSwipeSpeed, maxSwipeSpeed } = config.SHOT;
+export function swipePower(
+  speed: number,
+  length: number,
+  fieldWidth: number,
+  config: GameConfig = gameConfig,
+): number | null {
+  const { minSwipeSpeed, maxSwipeSpeed, fullPowerSwipeLength } = config.SHOT;
   if (!(speed >= minSwipeSpeed)) return null;
-  return Math.min(1, (speed - minSwipeSpeed) / (maxSwipeSpeed - minSwipeSpeed));
+  const fromSpeed = (speed - minSwipeSpeed) / (maxSwipeSpeed - minSwipeSpeed);
+  const fromLength = Math.max(0, length) / (fullPowerSwipeLength * fieldWidth);
+  return Math.min(1, fromSpeed + fromLength);
 }
 
 /**

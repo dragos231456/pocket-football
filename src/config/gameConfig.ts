@@ -55,30 +55,42 @@ export const gameConfig = {
 
   /**
    * Swiping from a disc. The disc goes from where it is towards the point
-   * where the finger is lifted; how fast the finger was moving when it
-   * lifted sets how hard.
+   * where the finger is lifted. How hard it goes adds up from two parts: how
+   * fast the finger was moving when it lifted, and how long the swipe was
+   * (from the disc's centre to where the finger lifted). A long, quick swipe
+   * is the hardest shot.
+   *
+   * For reference, with the values below an ordinary swipe across half the
+   * screen is a strong shot: it sends the ball well over one pitch length.
    */
   SHOT: {
     /**
      * How far a disc rolls on open grass, in lengths of the pitch (wall to
-     * wall): minRoll for the gentlest shot (a swipe of just minSwipeSpeed),
-     * maxRoll for the hardest (maxSwipeSpeed or faster). In between, the
-     * power follows the swipe speed smoothly: there are no fixed steps.
+     * wall): minRoll for the gentlest shot (a short swipe of just
+     * minSwipeSpeed), maxRoll for the hardest. In between, the power follows
+     * the swipe smoothly: there are no fixed steps.
      */
     minRoll: 0.1,
     maxRoll: 2.5,
     /**
      * Shape of the power curve from minRoll to maxRoll. 1 = the roll grows
-     * evenly with the swipe speed. Higher = finer control over gentle shots,
-     * with the power building up faster towards the fastest swipes.
+     * evenly with the swipe. Higher = finer control over gentle shots, with
+     * the power building up faster towards the hardest swipes.
      */
     curve: 1.5,
     /**
-     * Finger speed (world units per second) for the hardest shot. For scale,
-     * the pitch is FIELD.height units tall, so 10000 is about 19 pitch
-     * heights a second: a very fast flick.
+     * Finger speed (world units per second) that on its own gives the
+     * hardest shot. For scale, the pitch is FIELD.height units tall, so 10000
+     * is about 19 pitch heights a second: a very fast flick.
      */
     maxSwipeSpeed: 10000,
+    /**
+     * Swipe length, in lengths of the pitch, that on its own gives the
+     * hardest shot. Lower = long swipes count for more. At 1.2, a swipe
+     * across half the pitch adds about 40% of full power on top of what its
+     * speed gives.
+     */
+    fullPowerSwipeLength: 1.2,
     /**
      * Slower than this when the finger lifts and the shot is cancelled: stop
      * moving before you lift to change your mind.

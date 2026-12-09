@@ -232,7 +232,7 @@ export class MatchController {
       this.setAim(null);
       return;
     }
-    // Where the finger lifted sets the direction; how fast it was going, the power.
+    // Where the finger lifted sets the direction; how fast it was going and how far it went, the power.
     const final = this.makeAim(a, a.cx, a.cy, this.addSample(e));
     this.setAim(null);
     this.samples = [];
@@ -248,7 +248,8 @@ export class MatchController {
     const aimX = finger.x - cx;
     const aimY = finger.y - cy;
     const speed = swipeSpeed(this.samples, now, SHOT.swipeWindow * 1000);
-    const power = Math.hypot(aimX, aimY) >= SHOT.minAim ? swipePower(speed, this.match.config) : null;
+    const length = Math.hypot(aimX, aimY);
+    const power = length >= SHOT.minAim ? swipePower(speed, length, this.match.field.width, this.match.config) : null;
     return { ...a, cx, cy, aimX, aimY, power };
   }
 
