@@ -210,10 +210,14 @@ export function shotRoll(power: number, fieldWidth: number, config: GameConfig =
   return (minRoll + (maxRoll - minRoll) * Math.pow(power, curve)) * fieldWidth;
 }
 
-/** Launch speed of a shot of `power` (0..1) in this match. */
+/**
+ * Launch speed of a shot of `power` (0..1) in this match: the speed that rolls
+ * `shotRoll`, times SHOT.speedScale.
+ */
 export function shotSpeed(state: MatchState, power: number): number {
-  const { PLAYER } = state.config;
-  return speedToRoll(shotRoll(power, state.field.width, state.config), PLAYER.damping, PLAYER.rollingFriction);
+  const { PLAYER, SHOT } = state.config;
+  const base = speedToRoll(shotRoll(power, state.field.width, state.config), PLAYER.damping, PLAYER.rollingFriction);
+  return base * SHOT.speedScale;
 }
 
 /**

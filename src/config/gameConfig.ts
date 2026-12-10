@@ -79,6 +79,12 @@ export const gameConfig = {
      */
     curve: 1.5,
     /**
+     * Multiplies every shot's launch speed. 1 = shots roll exactly minRoll to
+     * maxRoll; 1.25 = every shot leaves the disc 25% faster (and so rolls
+     * further). Keep the hardest shot under SIMULATION.maxBodySpeed.
+     */
+    speedScale: 1.25,
+    /**
      * Finger speed (world units per second) that on its own gives the
      * hardest shot. For scale, the pitch is FIELD.height units tall, so 10000
      * is about 19 pitch heights a second: a very fast flick.
@@ -136,7 +142,7 @@ export const gameConfig = {
      * Kept low so a disc driven into the back of the goal stays there
      * instead of bouncing back out: you can park the bus.
      */
-    netBackDiscBounciness: 0.05,
+    netBackDiscBounciness: 0.04,
   },
 
   SIMULATION: {

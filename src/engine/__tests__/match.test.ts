@@ -160,8 +160,19 @@ describe('shooting', () => {
     }
   });
 
-  it('rolls from minRoll to maxRoll pitch lengths on open grass, smoothly in between', () => {
-    const { minRoll, maxRoll, curve } = gameConfig.SHOT;
+  it('scales every shot by SHOT.speedScale', () => {
+    const m = createMatch({ mode: 'goals', goalTarget: 3 }, gameConfig.FIELD.width);
+    const unscaled = createMatch({ mode: 'goals', goalTarget: 3 }, gameConfig.FIELD.width, {
+      ...gameConfig,
+      SHOT: { ...gameConfig.SHOT, speedScale: 1 },
+    } as unknown as GameConfig);
+    for (const p of [0, 0.3, 1]) {
+      expect(shotSpeed(m, p)).toBeCloseTo(shotSpeed(unscaled, p) * gameConfig.SHOT.speedScale);
+    }
+  });
+
+  it('rolls from minRoll to maxRoll pitch lengths on open grass (before speedScale), smoothly in between', () => {
+    const { minRoll, maxRoll, curve, speedScale } = gameConfig.SHOT;
     const powers = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
     for (const width of [gameConfig.FIELD.minWidth, gameConfig.FIELD.width, gameConfig.FIELD.maxWidth]) {
       const m = createMatch({ mode: 'goals', goalTarget: 3 }, width);
@@ -170,7 +181,7 @@ describe('shooting', () => {
       const speeds = powers.map((p) => shotSpeed(m, p));
       speeds.forEach((speed, i) => {
         // Same disc and physics settings, but no walls or anything else in the way.
-        const disc = { ...m.world.bodies[0], x: 0, y: 0, vx: speed, vy: 0 };
+        const disc = { ...m.world.bodies[0], x: 0, y: 0, vx: speed / speedScale, vy: 0 };
         const open = { bodies: [disc], segments: [], settings: m.world.settings };
         for (let t = 0; t < 20 && disc.vx > 0; t += gameConfig.SIMULATION.substep) {
           stepWorld(open, gameConfig.SIMULATION.substep);

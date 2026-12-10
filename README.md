@@ -78,6 +78,7 @@ Every gameplay number is in **`src/config/gameConfig.ts`**:
 | `PLAYER.mass`, `BALL.mass` | Decide how hits share energy. The ball is lighter, so a disc that hits it keeps rolling forward slowly while the ball flies off. |
 | `PLAYER/BALL.damping`, `rollingFriction` | How quickly things slow down and stop. |
 | `SHOT.minRoll`, `SHOT.maxRoll`, `SHOT.curve` | How far the gentlest and hardest shots roll (in pitch lengths), and the shape of the smooth power curve between them. |
+| `SHOT.speedScale` | Multiplies every shot's launch speed (1.25 = 25% faster than the rolls above; shots then roll further). |
 | `SHOT.minSwipeSpeed`, `SHOT.maxSwipeSpeed`, `SHOT.swipeWindow` | The slowest swipe that counts as a shot, how fast to swipe for full power, and over how much of the end of the swipe its speed is measured. |
 | `SHOT.fullPowerSwipeLength` | How long a swipe (in pitch lengths) gives full power on its own. A shot's power is its speed part plus its length part. |
 | `SHOT.minAim` | Lifting the finger closer than this to the disc's centre cancels the shot. |
