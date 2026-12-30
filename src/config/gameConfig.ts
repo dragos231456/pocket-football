@@ -11,9 +11,9 @@
  */
 
 /** Radius of each team's disc. */
-const PLAYER_RADIUS = 44.2;
+const PLAYER_RADIUS = 41.8;
 /** Radius of the ball. */
-const BALL_RADIUS = 19.2;
+const BALL_RADIUS = 17.5;
 
 export const gameConfig = {
   /**
@@ -54,11 +54,12 @@ export const gameConfig = {
   },
 
   /**
-   * Swiping from a disc. The disc goes from where it is towards the point
-   * where the finger is lifted. How hard it goes adds up from two parts: how
-   * fast the finger was moving when it lifted, and how long the swipe was
-   * (from the disc's centre to where the finger lifted). A long, quick swipe
-   * is the hardest shot.
+   * Swiping from a disc. The disc goes towards the point where the finger is
+   * lifted, or directly away from it when Settings > Shooting is on pull back.
+   * How hard it goes adds up from two parts: the fastest the finger moved, and
+   * the furthest it got from the disc's centre. Both are kept until the finger
+   * lifts, so you can stop and adjust the direction before you let go. A long,
+   * quick swipe is the hardest shot.
    *
    * For reference, with the values below an ordinary swipe across half the
    * screen is a strong shot: it sends the ball well over one pitch length.
@@ -66,8 +67,8 @@ export const gameConfig = {
   SHOT: {
     /**
      * How far a disc rolls on open grass, in lengths of the pitch (wall to
-     * wall): minRoll for the gentlest shot (a short swipe of just
-     * minSwipeSpeed), maxRoll for the hardest. In between, the power follows
+     * wall): minRoll for the gentlest shot (a short swipe no
+     * faster than minSwipeSpeed), maxRoll for the hardest. In between, the power follows
      * the swipe smoothly: there are no fixed steps.
      */
     minRoll: 0.1,
@@ -98,20 +99,21 @@ export const gameConfig = {
      */
     fullPowerSwipeLength: 1.2,
     /**
-     * Slower than this when the finger lifts and the shot is cancelled: stop
-     * moving before you lift to change your mind.
+     * Finger speed (world units per second) up to which speed adds no power:
+     * a swipe this slow still shoots, with the power of its length alone.
      */
     minSwipeSpeed: 100,
     /**
-     * The swipe speed is measured over this last stretch of the swipe
-     * (seconds) before the finger lifts.
+     * The swipe speed is averaged over stretches this long (seconds); the
+     * fastest stretch counts.
      */
     swipeWindow: 0.08,
     /**
      * Lifting the finger closer than this to the disc's centre (world units)
-     * cancels the shot: there is no clear direction to send it.
+     * cancels the shot. Moving back this close also forgets the swipe's speed
+     * and length, so you can start it again.
      */
-    minAim: 14,
+    minAim: 30,
   },
 
   FIELD: {
@@ -126,10 +128,12 @@ export const gameConfig = {
     minWidth: 1000,
     maxWidth: 1500,
     /**
-     * Clear opening of each goal, between the inside edges of the posts:
-     * exactly two discs and one ball side by side. Follows the radii above.
+     * Clear opening of each goal, between the inside edges of the posts. Two
+     * discs parked against the posts leave goalWidth - 4 x PLAYER.radius
+     * between them: keep that well over the ball's width (2 x BALL.radius),
+     * or nobody can score past two goalkeepers.
      */
-    goalWidth: 2 * (2 * PLAYER_RADIUS) + 2 * BALL_RADIUS,
+    goalWidth: 226,
     /** How deep the net is: from the end wall to the goal line. */
     goalDepth: 60,
     /** How far each post sticks out into the pitch from the goal line. */

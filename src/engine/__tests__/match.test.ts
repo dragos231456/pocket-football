@@ -48,6 +48,21 @@ describe('field', () => {
     }
   });
 
+  it('leaves room to score between two discs parked against the posts', () => {
+    const { PLAYER, BALL, FIELD } = gameConfig;
+    expect(FIELD.goalWidth - 4 * PLAYER.radius).toBeGreaterThan(1.4 * 2 * BALL.radius);
+
+    const m = createMatch({ mode: 'goals', goalTarget: 3 });
+    const [top, bottom] = m.world.bodies;
+    top.x = bottom.x = m.field.goalLineX[0];
+    top.y = m.field.height / 2 - FIELD.goalWidth / 2 + PLAYER.radius;
+    bottom.y = m.field.height / 2 + FIELD.goalWidth / 2 - PLAYER.radius;
+    rollBallIntoGoal(m, 0);
+    m.ball.x = m.field.goalLineX[0] + 200;
+    runUntil(m, (s) => s.phase === 'goal', 3);
+    expect(m.score).toEqual([0, 1]);
+  });
+
   it('does not count a ball beside the net, behind the goal line, as a goal', () => {
     const m = createMatch({ mode: 'goals', goalTarget: 3 });
     m.ball.x = m.field.goalLineX[0] / 2;
@@ -110,8 +125,8 @@ describe('shooting', () => {
   it('turns the swipe speed into power smoothly, from 0 at minSwipeSpeed to 1 at maxSwipeSpeed, with no steps', () => {
     const { minSwipeSpeed, maxSwipeSpeed } = gameConfig.SHOT;
     const W = gameConfig.FIELD.width;
-    expect(swipePower(minSwipeSpeed - 1, 0, W)).toBeNull();
-    expect(swipePower(0, W, W)).toBeNull(); // too slow, however long
+    expect(swipePower(0, 0, W)).toBe(0);
+    expect(swipePower(0, W / 2, W)).toBe(swipePower(minSwipeSpeed, W / 2, W)); // slow: length alone
     expect(swipePower(minSwipeSpeed, 0, W)).toBe(0);
     expect(swipePower((minSwipeSpeed + maxSwipeSpeed) / 2, 0, W)).toBeCloseTo(0.5);
     expect(swipePower(maxSwipeSpeed, 0, W)).toBe(1);

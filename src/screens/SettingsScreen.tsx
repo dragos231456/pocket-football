@@ -5,6 +5,7 @@ import { GrassBackground } from '../components/GrassBackground';
 import { useFrame } from '../components/PhoneFrame';
 import { Button, Segmented, Stepper } from '../components/ui';
 import { VolumeSlider } from '../components/VolumeSlider';
+import type { ShotStyle } from '../game/MatchController';
 import { GOAL_TARGET_RANGE, MINUTES_RANGE, useSettings, type MatchMode } from '../state/settings';
 import { colors } from '../theme';
 
@@ -31,6 +32,16 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           </Row>
           <Row label="Sound effects">
             <VolumeSlider channel="sfx" {...slidingProps} />
+          </Row>
+          <Row label="Shooting">
+            <Segmented<ShotStyle>
+              options={[
+                { value: 'forward', label: 'SWIPE FORWARD' },
+                { value: 'back', label: 'PULL BACK' },
+              ]}
+              value={settings.shotStyle}
+              onChange={(v) => update({ shotStyle: v })}
+            />
           </Row>
           <Row label="Match type">
             <Segmented<MatchMode>

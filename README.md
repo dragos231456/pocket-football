@@ -4,6 +4,9 @@ A two-player, pass-and-play flick football game for iPhone and the web, built
 with React Native (Expo). Each team has three flag discs and there is one small
 ball. On your turn, press one of your discs and swipe towards where it should
 go: it heads for the point where you lift your finger, as hard as you swiped.
+You can hold and adjust the direction before you let go: the shot keeps its
+power. To cancel, bring your finger back to the disc. In **Settings → Shooting**
+you can switch to pulling back instead, like a pool cue.
 Knock the ball into the other team's net.
 
 There is no server. Everything runs on the device.
@@ -79,17 +82,18 @@ Every gameplay number is in **`src/config/gameConfig.ts`**:
 | `PLAYER/BALL.damping`, `rollingFriction` | How quickly things slow down and stop. |
 | `SHOT.minRoll`, `SHOT.maxRoll`, `SHOT.curve` | How far the gentlest and hardest shots roll (in pitch lengths), and the shape of the smooth power curve between them. |
 | `SHOT.speedScale` | Multiplies every shot's launch speed (1.25 = 25% faster than the rolls above; shots then roll further). |
-| `SHOT.minSwipeSpeed`, `SHOT.maxSwipeSpeed`, `SHOT.swipeWindow` | The slowest swipe that counts as a shot, how fast to swipe for full power, and over how much of the end of the swipe its speed is measured. |
+| `SHOT.minSwipeSpeed`, `SHOT.maxSwipeSpeed`, `SHOT.swipeWindow` | The speed up to which a swipe gets no power from its speed, how fast to swipe for full power, and how long a stretch of the swipe its speed is averaged over (the fastest stretch counts). |
 | `SHOT.fullPowerSwipeLength` | How long a swipe (in pitch lengths) gives full power on its own. A shot's power is its speed part plus its length part. |
-| `SHOT.minAim` | Lifting the finger closer than this to the disc's centre cancels the shot. |
+| `SHOT.minAim` | Lifting the finger closer than this to the disc's centre cancels the shot. Going back this close also resets its power. |
+| `PLAYER_RADIUS`, `BALL_RADIUS`, `FIELD.goalWidth` | Two discs parked in goal leave `goalWidth - 4 × PLAYER_RADIUS` for the ball: keep it well over the ball's width, or nobody can score past two goalkeepers. |
 | `FIELD.*` | Pitch size, goal width, net depth, and how far the posts stick out. |
 
 Walls and posts are immovable, so a disc comes straight back off them. Discs,
 the ball and teammates all react to each other's mass. Once the ball is fully
 over the goal line, the net catches it.
 
-Match options (first to X goals, or a timed match with golden goal) are in the
-in-game **Settings** screen and are remembered on the device.
+Match options (first to X goals, or a timed match with golden goal) and the
+shooting style are in the in-game **Settings** screen and are remembered on the device.
 
 ## Commands
 

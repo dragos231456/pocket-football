@@ -161,8 +161,8 @@ export function isTimeUp(state: MatchState): boolean {
 }
 
 /**
- * Launches `bodyId` towards a point. `aimX/aimY` is the vector from the disc
- * centre to where the finger was lifted, in world units; `power` (0..1) is how
+ * Launches `bodyId` along `aimX/aimY`, a vector from the disc's centre in
+ * world units (only its direction counts); `power` (0..1) is how
  * hard, from `swipePower`. The new motion replaces whatever the disc was doing
  * before. The turn passes to the other team straight away. Returns false if
  * the shot is not allowed or the aim is too close to the disc's centre.
@@ -181,21 +181,19 @@ export function shoot(state: MatchState, bodyId: number, aimX: number, aimY: num
 
 /**
  * How hard a swipe shoots, 0 (gentlest) to 1 (hardest). Two parts add up:
- * the finger's speed as it lifted (world units per second), from 0 at
- * minSwipeSpeed to 1 at maxSwipeSpeed, and the swipe's length (world units,
+ * the finger's top speed (world units per second), from 0 at minSwipeSpeed
+ * (or slower) to 1 at maxSwipeSpeed, and the swipe's length (world units,
  * disc centre to finger) on a pitch `fieldWidth` wide, from 0 to 1 at
- * fullPowerSwipeLength pitch lengths. Both rise smoothly. null if the swipe
- * is too slow to count, however long it is.
+ * fullPowerSwipeLength pitch lengths. Both rise smoothly.
  */
 export function swipePower(
   speed: number,
   length: number,
   fieldWidth: number,
   config: GameConfig = gameConfig,
-): number | null {
+): number {
   const { minSwipeSpeed, maxSwipeSpeed, fullPowerSwipeLength } = config.SHOT;
-  if (!(speed >= minSwipeSpeed)) return null;
-  const fromSpeed = (speed - minSwipeSpeed) / (maxSwipeSpeed - minSwipeSpeed);
+  const fromSpeed = Math.max(0, speed - minSwipeSpeed) / (maxSwipeSpeed - minSwipeSpeed);
   const fromLength = Math.max(0, length) / (fullPowerSwipeLength * fieldWidth);
   return Math.min(1, fromSpeed + fromLength);
 }

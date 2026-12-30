@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { gameConfig } from '../config/gameConfig';
 import type { MatchRules } from '../engine/match';
+import type { ShotStyle } from '../game/MatchController';
 
 export type MatchMode = 'goals' | 'time';
 
@@ -13,6 +14,8 @@ export type Settings = {
   musicVolume: number;
   /** Sound effects volume 0..1; 0 = no effects. */
   sfxVolume: number;
+  /** Swipe towards the target, or pull back away from it. */
+  shotStyle: ShotStyle;
   matchMode: MatchMode;
   goalTarget: number;
   minutes: number;
@@ -22,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   musicVolume: 0.6,
   sfxVolume: 1,
+  shotStyle: 'forward',
   matchMode: 'goals',
   goalTarget: gameConfig.MATCH.defaultGoalTarget,
   minutes: gameConfig.MATCH.defaultMinutes,

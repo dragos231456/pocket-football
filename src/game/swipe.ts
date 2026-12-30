@@ -2,10 +2,16 @@
 export type SwipeSample = { x: number; y: number; t: number };
 
 /**
+ * Shortest time (ms) a speed is averaged over. Touch events can arrive a
+ * millisecond apart, which would make the smallest twitch look like a flick.
+ */
+const MIN_SPAN_MS = 32;
+
+/**
  * How fast the finger was moving at `now` (ms), in units per second, averaged
  * over the last `windowMs`. `samples` are the finger's positions oldest first.
  * The finger is taken to sit still at its last position until `now`, so
- * stopping before lifting brings the speed down to 0. A swipe shorter than
+ * the speed falls to 0 once it stops. A swipe shorter than
  * the window is measured from its first sample.
  */
 export function swipeSpeed(samples: readonly SwipeSample[], now: number, windowMs: number): number {
@@ -23,7 +29,7 @@ export function swipeSpeed(samples: readonly SwipeSample[], now: number, windowM
     const k = b.t > a.t ? (from - a.t) / (b.t - a.t) : 1;
     ref = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, t: from };
   }
-  const dt = Math.max(now - ref.t, 1);
+  const dt = Math.max(now - ref.t, Math.min(MIN_SPAN_MS, windowMs));
   return (Math.hypot(last.x - ref.x, last.y - ref.y) / dt) * 1000;
 }
 
@@ -33,4 +39,17 @@ export function trimSamples(samples: SwipeSample[], now: number, windowMs: numbe
   let drop = 0;
   while (drop + 1 < samples.length && samples[drop + 1].t <= from) drop++;
   if (drop) samples.splice(0, drop);
+}
+
+/** The most a swipe has reached so far: its top speed and its longest distance from the disc. */
+export type SwipePeak = { speed: number; length: number };
+
+/**
+ * The swipe's peak after the finger moves at `speed`, `length` from the disc's
+ * centre. It never falls while the finger waits or adjusts the direction;
+ * only coming back within `cancelRadius` of the centre forgets it (null).
+ */
+export function updatePeak(peak: SwipePeak | null, speed: number, length: number, cancelRadius: number): SwipePeak | null {
+  if (length < cancelRadius) return null;
+  return { speed: Math.max(peak?.speed ?? 0, speed), length: Math.max(peak?.length ?? 0, length) };
 }

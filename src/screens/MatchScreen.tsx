@@ -52,6 +52,7 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
     const aspect = frame.width / (frame.height - TOP_BAR_HEIGHT * unit);
     return new MatchController(rules, fieldWidthToFill(aspect));
   });
+  useEffect(() => ctl.setShotStyle(settings.shotStyle), [ctl, settings.shotStyle]);
   const [ui, setUi] = useState(() => ctl.currentSnap());
   const [aim, setAim] = useState<Aim | null>(null);
   const [paused, setPaused] = useState(false);
@@ -186,6 +187,8 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
               <AimArrow
                 cx={(aim.cx - bounds.minX) * scale}
                 cy={(aim.cy - bounds.minY) * scale}
+                fingerX={aim.fingerX * scale}
+                fingerY={aim.fingerY * scale}
                 aimX={aim.aimX * scale}
                 aimY={aim.aimY * scale}
                 power={aim.power}
@@ -199,7 +202,9 @@ export function MatchScreen({ home, away, rules, onQuit, onNewTeams }: Props) {
             {!hasShot && ui.canShoot && !aim && (
               <View pointerEvents="none" style={[styles.hint, { bottom: 10 * unit }]}>
                 <Text style={[styles.hintText, { fontSize: 12 * unit, paddingHorizontal: 12 * unit, paddingVertical: 5 * unit }]}>
-                  Press one of your ringed discs and swipe where it should go
+                  {settings.shotStyle === 'back'
+                    ? 'Press one of your ringed discs, pull back and let go'
+                    : 'Press one of your ringed discs and swipe where it should go'}
                 </Text>
               </View>
             )}

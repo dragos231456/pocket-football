@@ -66,12 +66,15 @@ type ArrowProps = {
   /** Disc centre in pixels. */
   cx: number;
   cy: number;
-  /** Aim vector (finger minus disc centre) in pixels. */
+  /** From the disc's centre to the finger, in pixels. */
+  fingerX: number;
+  fingerY: number;
+  /** From the disc's centre along the shot, in pixels: opposite the finger when pulling back. */
   aimX: number;
   aimY: number;
   /**
    * How hard the shot would be if the finger lifted now, 0 (gentlest) to 1
-   * (hardest), or null if the swipe is too slow or too short to shoot.
+   * (hardest), or null if lifting now would not shoot.
    */
   power: number | null;
   /**
@@ -83,11 +86,11 @@ type ArrowProps = {
 };
 
 /**
- * An arrow from the disc to the finger, showing where the disc will go, and a
- * bar above the disc that fills up with the swipe speed (when showPower is
- * on). The arrow fades while the swipe is too slow to shoot.
+ * An arrow from the disc showing where it will go, as long as the finger is
+ * far, a small ring at the finger, and a bar above the disc that fills up with
+ * the shot's power (when showPower is on).
  */
-export function AimArrow({ cx, cy, aimX, aimY, power: shotPower, discRadius, showPower }: ArrowProps) {
+export function AimArrow({ cx, cy, fingerX, fingerY, aimX, aimY, power: shotPower, discRadius, showPower }: ArrowProps) {
   const dist = Math.hypot(aimX, aimY);
   if (dist < 1) return null;
   const valid = shotPower !== null;
@@ -107,7 +110,7 @@ export function AimArrow({ cx, cy, aimX, aimY, power: shotPower, discRadius, sho
   const fillH = barH - 2 * barBorder;
   const fillW = fillH + (barW - 2 * barBorder - fillH) * power;
 
-  // Arrow from the disc edge to the finger, in the shot direction.
+  // Arrow from the disc edge, in the shot direction.
   const head = Math.max(14, discRadius * 0.8);
   const gapFromDisc = discRadius + 4;
   const arrowLen = dist - gapFromDisc;
@@ -122,8 +125,8 @@ export function AimArrow({ cx, cy, aimX, aimY, power: shotPower, discRadius, sho
         style={[
           styles.abs,
           {
-            left: cx + aimX - 7,
-            top: cy + aimY - 7,
+            left: cx + fingerX - 7,
+            top: cy + fingerY - 7,
             width: 14,
             height: 14,
             borderRadius: 7,
@@ -176,7 +179,7 @@ export function AimArrow({ cx, cy, aimX, aimY, power: shotPower, discRadius, sho
   );
 }
 
-/** Green → yellow → red as the swipe gets faster. */
+/** Green → yellow → red as the shot gets harder. */
 function powerColor(p: number): string {
   const hue = 120 - 120 * Math.max(0, Math.min(1, p));
   return `hsl(${hue}, 90%, 55%)`;

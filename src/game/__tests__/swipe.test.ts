@@ -1,4 +1,4 @@
-import { swipeSpeed, trimSamples, type SwipeSample } from '../swipe';
+import { swipeSpeed, trimSamples, updatePeak, type SwipeSample } from '../swipe';
 
 /** A finger moving along x at `speed` units/s, sampled every 16 ms from t = 0 to `until` ms. */
 function steady(speed: number, until: number): SwipeSample[] {
@@ -42,11 +42,31 @@ describe('swipeSpeed', () => {
     expect(swipeSpeed([{ x: 5, y: 5, t: 0 }], 200, 80)).toBe(0);
   });
 
+  it('does not mistake a twitch between two quick touch events for a flick', () => {
+    expect(swipeSpeed([{ x: 0, y: 0, t: 0 }, { x: 3, y: 0, t: 1 }], 1, 80)).toBeLessThan(100);
+  });
+
   it('gives the same speed after old samples are trimmed', () => {
     const s = steady(1200, 1000);
     const before = swipeSpeed(s, 1000, 80);
     trimSamples(s, 1000, 80);
     expect(s.length).toBeLessThan(10);
     expect(swipeSpeed(s, 1000, 80)).toBeCloseTo(before);
+  });
+});
+
+describe('updatePeak', () => {
+  it('keeps the top speed and length while the finger waits or adjusts', () => {
+    let peak = updatePeak(null, 3000, 200, 30);
+    peak = updatePeak(peak, 1000, 400, 30);
+    peak = updatePeak(peak, 0, 400, 30);
+    peak = updatePeak(peak, 50, 380, 30);
+    expect(peak).toEqual({ speed: 3000, length: 400 });
+  });
+
+  it('forgets the swipe when the finger comes back to the disc', () => {
+    const peak = updatePeak({ speed: 3000, length: 400 }, 500, 20, 30);
+    expect(peak).toBeNull();
+    expect(updatePeak(peak, 200, 60, 30)).toEqual({ speed: 200, length: 60 });
   });
 });
